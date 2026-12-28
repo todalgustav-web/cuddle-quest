@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cuddle Quest</title>
+<meta name="claude:search" content="A cute pixel-art open world adventure for phones and computers, seen from above like classic 16-bit adventure games. A round grey tabby cat explores a meadow, forest, beach, snow hills and castle, solves puzzle caves and turns grumpy creatures into friends in turn-based meetings where you choose kind acts and dodge bad moods in a box. Retro camera, lantern light with shadows, day and night.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>/*{{CSS}}*/</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="c" aria-label="Cuddle Quest game"></canvas>
+  <div id="lens" aria-hidden="true"></div>
+  <section id="hud" class="screen" hidden>
+    <div class="top"><div><div id="hearts"></div><div class="bag"><span><i data-icon="coin"></i><b id="coins">0</b></span><span id="keyBox"><i data-icon="key"></i><b id="keys">0</b></span><span id="berryBox"><i data-icon="berry"></i><b id="berries">0</b></span></div></div><button class="icon" id="bMenu" aria-label="Menu"><i data-icon="menu"></i></button></div>
+    <p id="banner" role="status"></p>
+    <div id="stick" hidden><i></i></div>
+    <div id="pads"><button id="bItem" aria-label="Item" hidden><i></i></button><button id="bPaw" aria-label="Paw"><i data-icon="paw"></i></button></div>
+  </section>
+  <section id="title" class="screen" hidden><h1></h1><p class="sub"></p><div class="foot"><button class="big" id="bCont"></button><button class="big" id="bNew"></button><div class="row"><button class="small" id="bLang"></button></div><p id="saved"></p></div></section>
+  <section id="battle" hidden><p id="btext"></p><p id="bubble" hidden></p><p id="btip" hidden></p><div id="bbtns"></div></section>
+  <button id="talk" hidden><canvas id="face" width="128" height="128"></canvas><span><b id="who"></b><span id="says"></span><em aria-hidden="true"></em></span></button>
+  <section id="panel" class="screen veil" hidden><div class="card" id="card"></div></section>
+  <div id="fade"></div>
+</div>
+<script>/*{{ASSETS}}*/</script>
+<script>/*{{JS}}*/</script>
+</body>
+</html>
