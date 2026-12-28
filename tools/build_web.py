@@ -8,7 +8,7 @@ def page(test=''):
     css = rd('src/style.css').replace('/*{{FONT}}*/', uri('src/jersey-15-latin-400-normal.woff2', 'font/woff2'))
     assets = {name(f): uri(f, 'image/png') for f in sorted(glob.glob(os.path.join(R, 'build/*.png')))}
     sounds = {name(f): uri(f, 'audio/wav') for f in sorted(glob.glob(os.path.join(R, 'src/sounds/*.wav')))}
-    js = "'use strict';\n{\n" + '\n'.join(rd(f'src/{f}.js') for f in ('core', 'art', 'story', 'world', 'light', 'sound', 'game', 'battle', 'ui')) + '\n}'
+    js = "'use strict';\n{\n" + '\n'.join(rd(f'src/{f}.js') for f in ('core', 'art', 'art2', 'story', 'story2', 'world', 'dungeons', 'light', 'sound', 'game', 'battle', 'battle2', 'quests', 'ui')) + '\n}'
     return rd('src/index.html').replace('/*{{CSS}}*/', css).replace('/*{{ASSETS}}*/', 'const ASSETS=' + json.dumps(assets) + ';\nconst SOUNDS=' + json.dumps(sounds)).replace('/*{{JS}}*/', js.replace('/*{{TEST}}*/', test))
 def put(p, s):
     p = os.path.join(R, p); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, 'w', encoding='utf-8').write(s)
@@ -24,7 +24,7 @@ head = '''<meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cuddle Quest">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
-<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+<script>window.OFFLINE = true; if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
 '''
 site = re.sub(r'<meta name="claude:search"[^>]*>\n', '', html).replace('<style>', head + '<style>', 1)
 put('dist/site/index.html', site)

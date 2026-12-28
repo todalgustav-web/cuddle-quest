@@ -45,3 +45,36 @@ const fx = {
 };
 function stepParts(dt) { for (let i = parts.length - 1; i >= 0; i--) { const p = parts[i]; p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; if (p.spin) p.x += Math.sin(p.age * 9 + p.life * 9) * 14 * dt; if (p.z < 0) { p.z = 0; p.vx = p.vy = p.vz = 0; if (p.floor) p.floor = 0; } if (p.age > p.life) { parts[i] = parts[parts.length - 1]; parts.pop(); } } }
 function drawParts(g, cam, hot) { for (const p of parts) { if (!!p.hot !== hot) continue; const x = Math.round(p.x - cam.x), y = Math.round(p.y - p.z - cam.y); if (p.img) { g.globalAlpha = p.age > p.life - .25 && (p.age * 20 & 1) ? .3 : 1; g.drawImage(p.img, x - (p.img.width >> 1), y - (p.img.height >> 1)); g.globalAlpha = 1; } else { const s = Math.max(1, Math.round(p.fade ? p.size * (1 - p.age / p.life) + .5 : p.size)); g.fillStyle = p.col; g.fillRect(x - (s >> 1), y - (s >> 1), p.spin && (p.age * 8 & 1) ? Math.max(1, s - 2) : s, s); } } }
+
+// ---------- volumetric light ----------
+// Sunbeams, moonbeams, light from windows and lantern haze. On a small grid of 4 x 4 pixels every cell
+// walks towards the sun and counts how much of the way is free of trees and walls; drifting mist decides
+// how much of that light you can see. The result is drawn in a few dithered steps, like everything else.
+const VQ = 4, vol = canvas(8, 8), vg = vol.getContext('2d'), halo = canvas(8, 8), hg = halo.getContext('2d'); let volPx = null, volIm = null;
+const MIST = { forest: .95, marsh: .9, peaks: .7, snow: .6, beach: .35, desert: .4, candy: .4, moor: .55, meadow: .45, village: .4 };
+function haze(land, cam, W, H, dim, shafts) {
+  const w = Math.ceil(W / VQ), h = Math.ceil(H / VQ); if (vol.width !== w || vol.height !== h) { vol.width = halo.width = w; vol.height = halo.height = h; volIm = vg.createImageData(w, h); volPx = new Uint32Array(volIm.data.buffer); }
+  const n1 = fbm(41, 16), n2 = fbm(57, 32), dream = land.name === 'dream', hour = save.time; let k = 0, slope = 0, col = '#fff0c0';
+  if (dream) { k = .5; slope = -.55; col = '#d8d0ff'; }
+  else if (!land.dark) {
+    const m = MIST[region] ?? .4, rise = hour > 5.4 && hour < 11 ? Math.min(1, (hour - 5.4) / 1.4) * Math.min(1, (11 - hour) / 2.5) : 0, set = hour > 15 && hour < 20 ? Math.min(1, (hour - 15) / 2) * Math.min(1, (20 - hour) / 1.2) : 0, moon = hour > 20.6 || hour < 4.6;
+    k = Math.max(rise, set, moon ? .42 : .22) * m; slope = moon ? -.5 : Math.max(-1.1, Math.min(1.1, (13 - hour) / 5.5)); col = moon ? '#b8c8ff' : rise ? '#fff0b8' : set ? '#ffcc88' : '#fff8e0'; if (region === 'moor' && isGrey('moor')) k *= .3;
+  }
+  const c = rgb(col), lit = [0, .06, .12, .19, .27].map(a => a ? ((255 * a | 0) << 24 | c[2] << 16 | c[1] << 8 | c[0]) >>> 0 : 0), drift = t * 5, tall = land.tall, LW = land.w; volPx.fill(0);
+  if (k > .04) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = cam.x + x * VQ, Y = cam.y + y * VQ, u = X - Y * -slope * .8, a = n1[(u * .2 + 1280 & 127) + (((t * .5) & 127) << 7)], b = n1[((u * .55 + 2560) & 127) + (((t * .8 + 40) & 127) << 7)]; let v = Math.max(0, a * .75 + b * .45 - .62) * 4.6; if (v <= .02) continue;
+    let open = 1; for (let i = 1; i < 6; i++) { const tx = (X + slope * i * 9) / TL | 0, ty = (Y + i * 9) / TL | 0; if (tall[ty * LW + tx]) open -= .24; }   // a crown between here and the sun
+    v *= Math.max(0, open) * (.55 + n2[((X + drift) * .22 & 127) + ((Y * .22 & 127) << 7)] * .9) * k * 4.4; const s = v | 0, z = Math.min(4, v - s > (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16 ? s + 1 : s); if (z) volPx[y * w + x] = lit[z];
+  }
+  if (shafts.length) {   // light that falls in through the windows
+    const q = rgb({ toy: '#ffd0e8', oven: '#ffb878', mire: '#c8f0a8', sand: '#ffe0a0', wreck: '#a8e0ff', cave: '#a8f0ec', den: '#ffe0a8', house: '#fff0c0' }[themeOf(land.name)] || '#c8d0ff'), wl = [0, .13, .25, .37, .5].map(a => a ? ((255 * a | 0) << 24 | q[2] << 16 | q[1] << 8 | q[0]) >>> 0 : 0);
+    for (const s of shafts) { const x0 = (s.x - cam.x) / VQ, y0 = (s.y - cam.y - 14) / VQ, L = 27; for (let j = 0; j < L; j++) { const y = Math.round(y0 + j), half = 2 + j * .17, cx = x0 + j * .42; if (y < 0 || y >= h) continue; const X = cam.x + cx * VQ, Y = cam.y + y * VQ; if (j > 8 && (tall[(Y / TL | 0) * LW + (X / TL | 0)] || land.at(Math.floor(X / TL), Math.floor(Y / TL)) === G.wall)) break; for (let x = Math.round(cx - half); x <= cx + half; x++) { if (x < 0 || x >= w) continue; const dust = n2[((cam.x + x * VQ + drift * 2) * .3 & 127) + (((Y - drift) * .3 & 127) << 7)], v = (1 - j / L) * (1.1 - Math.abs(x - cx) / (half + 1)) * (.6 + dust) * 3.4, e = v | 0, z = Math.min(4, v - e > (BAYER[(y & 3) * 4 + (x & 3)] + .5) / 16 ? e + 1 : e); if (z) volPx[y * w + x] = wl[z]; } } }
+  }
+  vg.putImageData(volIm, 0, 0); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .8; ctx.drawImage(vol, 0, 0, w * VQ, h * VQ);
+  if (dim) {   // lanterns make the mist around them glow, with the same shadows as on the ground
+    hg.globalCompositeOperation = 'source-over'; hg.drawImage(lightMap, 0, 0, w, h); hg.globalCompositeOperation = 'multiply'; const m = mistTile(), ox = -((cam.x + drift) / VQ & 127), oy = -((cam.y - drift * .4) / VQ & 127); for (let y = oy; y < h; y += 128) for (let x = ox; x < w; x += 128) hg.drawImage(m, x, y);
+    ctx.globalAlpha = land.dark ? .2 : .16; ctx.drawImage(halo, 0, 0, w * VQ, h * VQ);
+  }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+}
+const mistTile = () => once('mist', () => { const c = canvas(128, 128), g = c.getContext('2d'), im = g.createImageData(128, 128), f = fbm(57, 32); for (let q = 0; q < f.length; q++) { const v = Math.max(0, Math.min(4, Math.round((f[q] - .28) * 8 + BAYER[(q >> 7 & 3) * 4 + (q & 3)] / 16 - .5))) * 63; im.data[q * 4] = im.data[q * 4 + 1] = im.data[q * 4 + 2] = v; im.data[q * 4 + 3] = 255; } g.putImageData(im, 0, 0); return c; });

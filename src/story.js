@@ -3,10 +3,10 @@ let NB = /^(nb|nn|no)\b/i.test(navigator.language || '');
 const tr = a => Array.isArray(a) ? a[NB ? 1 : 0] : a;
 const T = {
   title: ['Cuddle Quest', 'Cuddle Quest'], sub: ['Everyone will be friends', 'Alle skal bli venner'], start: ['New game', 'Nytt spill'], cont: ['Continue', 'Fortsett'], sure: ['Start over?', 'Begynne på nytt?'], sureText: ['Your old adventure will be erased.', 'Det gamle eventyret ditt blir slettet.'], yes: ['Start over', 'Begynn på nytt'], no: ['Keep it', 'Behold det'],
-  paused: ['Pause', 'Pause'], map: ['Map', 'Kart'], friends: ['Friends', 'Venner'], wear: ['Outfits', 'Antrekk'], opts: ['Settings', 'Innstillinger'], close: ['Keep playing', 'Spill videre'],
+  paused: ['Pause', 'Pause'], map: ['Map', 'Kart'], friends: ['Friends', 'Venner'], wear: ['Outfits', 'Antrekk'], opts: ['Settings', 'Valg'], close: ['Keep playing', 'Spill videre'],
   snd: ['Sound', 'Lyd'], retro: ['Retro camera', 'Retrokamera'], lang: ['Språk: norsk', 'Language: English'], light: ['Light and shadows', 'Lys og skygger'], on: ['on', 'på'], off: ['off', 'av'], home: ['Save and quit', 'Lagre og avslutt'],
   shop: ["Hoppsan's shop", 'Hoppsans butikk'], buy: ['Buy', 'Kjøp'], worn: ['Wearing', 'På'], use: ['Wear', 'Ta på'], full: ['Snack for all hearts', 'Mat til alle hjertene'],
-  key: ['A small key!', 'En liten nøkkel!'], locked: ['Locked. A small key would fit.', 'Låst. En liten nøkkel ville passet.'], fullMap: ['Friends made', 'Venner du har fått'], saved: ['Saved on this phone', 'Lagret på denne telefonen'], lost: ['Can not save here. Turn off private browsing.', 'Kan ikke lagre her. Slå av privat fane.'],
+  key: ['A small key!', 'En liten nøkkel!'], locked: ['Locked. A small key would fit.', 'Låst. En liten nøkkel ville passet.'], fullMap: ['Friends made', 'Venner du har fått'], offWait: ['Getting ready for offline play. Keep this open.', 'Gjør klart til spill uten nett. La siden være åpen.'], offOk: ['Ready to play offline', 'Klart til å spille uten nett'], offBad: ['Not ready for offline play yet. Tap to try again.', 'Ikke klart uten nett ennå. Trykk for å prøve igjen.'], offNo: ['This browser cannot keep the game offline. Open the page in Chrome or Safari.', 'Denne nettleseren kan ikke lagre spillet uten nett. Åpne siden i Chrome eller Safari.'], saved: ['Saved on this phone', 'Lagret på denne telefonen'], lost: ['Can not save here. Turn off private browsing.', 'Kan ikke lagre her. Slå av privat fane.'],
   none: ['Nobody yet. Show a grump some love!', 'Ingen ennå. Vis en gretten en litt kjærlighet!'], goal: ['Next', 'Neste'], diff: ['Difficulty', 'Vanskelighet'], pick: ['How grumpy is the world?', 'Hvor gretten er verden?'], later: ['You can change this later in the settings.', 'Du kan endre dette senere i innstillingene.'], back: ['Back', 'Tilbake']
 };
 const KIND = {
@@ -35,8 +35,6 @@ const TXT = {
   tired: ['You got sleepy. A little nap, and you are brave again!', 'Du ble trøtt. En liten lur, så er du modig igjen!'],
   signs: { v: ['Purrville. West: Sleepless Forest. North: Shiver Hills. South: Lonely Shore. East: Sourland.', 'Malebyen. Vest: Søvnløsskogen. Nord: Hutreheia. Sør: Ensomstranda. Øst: Surland.'], f: ['The Bear Den. Please be quiet. PLEASE.', 'Bjørnehiet. Vær stille. VÆR SÅ SNILL.'], s: ['Sea Cave. Nobody ever visits.', 'Havhulen. Det kommer aldri noen på besøk.'], n: ['Ice Hall. Beware of the scary yeti (it says so everywhere).', 'Ishallen. Pass deg for den skumle yetien (det står overalt).'], c: ['King Grump lives here. No fun allowed.', 'Her bor Kong Gretten. Moro forbudt.'] }
 };
-const goalText = () => save.won ? ['Make friends with everyone', 'Bli venn med alle'] : save.bosses.length > 2 ? ['Visit the castle in the northeast', 'Besøk slottet i nordøst'] : [`Find the friendship charms: ${save.bosses.length} of 3`, `Finn vennskapssmykkene: ${save.bosses.length} av 3`];
-
 // ---------- three difficulties ----------
 // warm: how much love a grump needs, hard: how wild the patterns are, speed and len: of the dodging, inv: rest after a hit, dmg and bigDmg: half hearts lost
 const DIFF = [
@@ -47,9 +45,10 @@ const DIFF = [
 const diff = () => DIFF[save.diff] || DIFF[0];
 
 // ---------- saved adventure ----------
-const fresh = () => ({ v: 1, on: false, hp: 6, max: 6, coins: 0, items: [], item: '', keys: {}, open: [], friends: [], team: [], bosses: [], ducks: [], berries: 0, quest: {}, snacks: 2, diff: 0, map: 'world', x: 56.5, y: 63, wear: 'none', own: ['none'], won: false, met: false, time: 9, charge: 0 });
+const fresh = () => ({ v: 2, on: false, hp: 6, max: 6, coins: 0, items: [], item: '', keys: {}, big: {}, open: [], friends: [], team: [], bosses: [], ducks: [], berries: 0, quest: {}, snacks: 2, diff: 0, map: 'home', x: 5.5, y: 4.6, wear: 'none', own: ['none'], won: false, met: false, act: 1, crumbs: 0, found: 0, wish: {}, posts: [], jar: -1, kids: {}, best: {}, time: 7.2 });
 const opt = { snd: true, retro: true, light: true, nb: null };
 let save = fresh(), stored = false;
 const read = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
-Object.assign(save, read('cuddlequest') || {}); Object.assign(opt, read('cuddlequest-opt') || {}); if (opt.nb !== null) NB = opt.nb;
+{ const old = read('cuddlequest'); if (old && old.v === 2) Object.assign(save, old); else if (old) { save.coins = old.coins || 0; save.own = old.own || ['none']; save.wear = old.wear || 'none'; save.diff = old.diff || 0; } }   // the first version had another map: only clothes and coins move over
+ Object.assign(opt, read('cuddlequest-opt') || {}); if (opt.nb !== null) NB = opt.nb;
 const keep = () => { try { localStorage.setItem('cuddlequest', JSON.stringify(save)); localStorage.setItem('cuddlequest-opt', JSON.stringify(opt)); stored = true; } catch (e) { stored = false; } };
